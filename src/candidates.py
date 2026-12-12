@@ -166,25 +166,32 @@ def detect_peak_candidates(path,duration,min_sec=18,max_sec=52,limit=16,progress
     events=[(i*.05,'shot',v) for i,v in enumerate(gunfire) if v>=shot_floor]
     events.extend((i*.5,'hud',v) for i,v in enumerate(kill_changes) if v>.16)
     fights=cluster_fight_events(events,duration)
+    target_count=min(limit,max(1,math.ceil(duration/90)))
     if fights:
         result=[]
         for a,b in fights:
-            overlap=[w for w in windows if w['start']<b and w['end']>a]
-            signals={k:max((w.get(k,0) for w in overlap),default=0) for k in ('motion','audio','combat','kills','gunfire')}
-            score=sum(w['score'] for w in overlap)/max(1,len(overlap))
-            result.append({'start':a,'end':b,'score':score,'fight':True,**signals})
+            # A match-long merged burst is a false positive, not one fight.
+            if b-a>max_sec*2: continue
+            segment_start=a
+            while segment_start<b:
+                segment_end=min(b,segment_start+max_sec)
+                if segment_end-segment_start<min_sec: break
+                overlap=[w for w in windows if w['start']<segment_end and w['end']>segment_start]
+                signals={k:max((w.get(k,0) for w in overlap),default=0) for k in ('motion','audio','combat','kills','gunfire')}
+                score=sum(w['score'] for w in overlap)/max(1,len(overlap))
+                result.append({'start':segment_start,'end':segment_end,'score':score,'fight':True,**signals})
+                segment_start=segment_end
         # Fight events can be missed when shots are quiet or the killfeed is
         # obscured. Add strong, spread-out activity windows in uncovered parts
         # of the timeline instead of returning only the event clusters found.
-        spread_limit=max(limit,math.ceil(duration/45))
-        for w in spread_windows(windows,duration,spread_limit):
+        for w in spread_windows(windows,duration,target_count):
             if w.get('score',0)<.22 or not (w.get('gunfire',0)>.015 or w.get('kills',0)>.06): continue
             if any(w['start']<f['end'] and w['end']>f['start'] for f in result): continue
             result.append({**w,'fight':False})
         return sorted(result,key=lambda x:x['start'])
     # Pick the strongest eligible moment in each equal-duration section of the
     # recording. This prevents the compilation from clustering in one fight.
-    return spread_windows(windows,duration,limit)
+    return spread_windows(windows,duration,target_count)
 
 def spread_windows(windows,duration,limit):
     picked=[]
