@@ -170,17 +170,15 @@ def detect_peak_candidates(path,duration,min_sec=18,max_sec=52,limit=16,progress
     if fights:
         result=[]
         for a,b in fights:
-            # A match-long merged burst is a false positive, not one fight.
-            if b-a>max_sec*2: continue
-            segment_start=a
-            while segment_start<b:
-                segment_end=min(b,segment_start+max_sec)
-                if segment_end-segment_start<min_sec: break
+            span=b-a
+            if span<min_sec: continue
+            parts=max(1,math.ceil(span/max_sec)); part_len=span/parts
+            for part in range(parts):
+                segment_start=a+part*part_len; segment_end=min(b,a+(part+1)*part_len)
                 overlap=[w for w in windows if w['start']<segment_end and w['end']>segment_start]
                 signals={k:max((w.get(k,0) for w in overlap),default=0) for k in ('motion','audio','combat','kills','gunfire')}
                 score=sum(w['score'] for w in overlap)/max(1,len(overlap))
                 result.append({'start':segment_start,'end':segment_end,'score':score,'fight':True,**signals})
-                segment_start=segment_end
         # Fight events can be missed when shots are quiet or the killfeed is
         # obscured. Add strong, spread-out activity windows in uncovered parts
         # of the timeline instead of returning only the event clusters found.
