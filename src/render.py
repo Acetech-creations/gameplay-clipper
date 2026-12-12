@@ -9,15 +9,29 @@ def pillarbox_crop(iw,ih,game='default'):
     cw=math.floor(ih*.907)
     return cw,max(0,(iw-cw)//2)
 
-def _pace_zones(source,start,duration,info,enabled=True):
-    """Keep gunfire and its context at 1x; gently accelerate quiet gaps."""
+def _scale_zones(zones,duration,multiplier,preserve_start=0.0,preserve_end=0.0):
+    """Apply a global pace target while retaining the opening and ending beats."""
+    result=[]
+    for a,b,speed in zones:
+        cuts=sorted({a,b,max(a,min(b,preserve_start)),max(a,min(b,duration-preserve_end))})
+        for left,right in zip(cuts,cuts[1:]):
+            if right<=left: continue
+            protected=(left<preserve_start or right>duration-preserve_end)
+            value=1.0 if protected else speed*max(1.0,float(multiplier))
+            if result and result[-1][1]==left and result[-1][2]==value:
+                result[-1]=(result[-1][0],right,value)
+            else: result.append((left,right,value))
+    return result or [(0.0,duration,max(1.0,float(multiplier)))]
+
+def _pace_zones(source,start,duration,info,enabled=True,speed_multiplier=1.0,preserve_start=0.0,preserve_end=0.0):
+    """Find fight-aware zones, then scale them toward the requested reel length."""
     if not enabled or not info.get('audio') or duration<9:
-        return [(0.0,duration,1.0)]
+        return _scale_zones([(0.0,duration,1.0)],duration,speed_multiplier,preserve_start,preserve_end)
     cmd=['ffmpeg','-hide_banner','-loglevel','error','-ss',str(start),'-i',str(source),'-vn','-t',str(duration),'-ac','1','-ar','8000','-f','s16le','pipe:1']
     p=subprocess.run(cmd,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
     raw=p.stdout
     if p.returncode or len(raw)<4000:
-        return [(0.0,duration,1.0)]
+        return _scale_zones([(0.0,duration,1.0)],duration,speed_multiplier,preserve_start,preserve_end)
     import array
     vals=array.array('h'); vals.frombytes(raw[:len(raw)//2*2])
     bin_samples=2000; active=[False]*math.ceil(len(vals)/bin_samples)
@@ -58,7 +72,7 @@ def _pace_zones(source,start,duration,info,enabled=True):
         i=j
     if zones and zones[-1][1]<duration:
         zones.append((zones[-1][1],duration,1.0))
-    return zones or [(0.0,duration,1.0)]
+    return _scale_zones(zones or [(0.0,duration,1.0)],duration,speed_multiplier,preserve_start,preserve_end)
 
 def _video_retime(duration,zones):
     """Build a continuous setpts expression matching the audio speed zones."""
@@ -90,9 +104,9 @@ def _audio_retime(index,duration,zones,has_audio):
     pieces.append('[retimed]loudnorm=I=-16:TP=-1.5:LRA=11[a]')
     return ';'.join(pieces)
 
-def render(source,out,start,end,info,layout='nocam',game='default',subtitle=None,cam=None,pan=0,overlay_asset=None):
+def render(source,out,start,end,info,layout='nocam',game='default',subtitle=None,cam=None,pan=0,overlay_asset=None,speed_multiplier=1.0,preserve_start=0.0,preserve_end=0.0):
     duration=end-start
-    zones=_pace_zones(source,start,duration,info)
+    zones=_pace_zones(source,start,duration,info,speed_multiplier=speed_multiplier,preserve_start=preserve_start,preserve_end=preserve_end)
     retime=_video_retime(duration,zones)
     try: out_fps=min(60.0,float(Fraction(str(info.get('fps','30/1')))))
     except Exception: out_fps=30.0
