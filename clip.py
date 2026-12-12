@@ -136,7 +136,7 @@ def process(path,args,game,layout):
         ass=meta_dir/f'clip_{n:02}.ass'; build_ass(ass,'',None,speech,confidence=max([s['confidence'] for s in speech],default=0),hook_active=False,display_name=BRAND_NAME,intro_phrase=BRAND_INTRO,intro=n==1,duration=b-a)
         part=temp/f'part_{n:02}.mp4'
         logging.info('Rendering peak %d/%d (source %.1f–%.1fs)',n,len(selected),a,b)
-        render(path,part,a,b,info,layout,game,str(ass),args.cam_file,overlay_asset=str(BRAND_IMAGE),speed_multiplier=speed_multiplier)
+        render(path,part,a,b,info,layout,game,str(ass),args.cam_file,overlay_asset=str(BRAND_IMAGE),speed_multiplier=speed_multiplier,preserve_start=3.0 if n==1 else 0.0,preserve_end=5.0 if n==len(selected) else 0.0)
         win=next((w for w in candidates if abs(w['start']-a)<.01),{})
         segments.append({'start':a,'end':b,'hook':item['hook'],'catchphrase_id':item.get('catchphrase_id'),'score':item['score'],'signals':{k:win.get(k,0) for k in ('motion','audio','combat','kills','gunfire')}})
         concat.append(f"file '{part.as_posix()}'")
