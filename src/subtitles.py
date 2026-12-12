@@ -8,10 +8,16 @@ def build_ass(path,hook,phrase,speech,use_captions=True,confidence=.6,hook_activ
     def add_style(a,b,style,y,t): lines.append(f'Dialogue: 1,{tc(a)},{tc(b)},{style},{{\\an8\\pos(540,{y})}}{esc(t)}')
     if display_name: add_style(0,duration or 3600,'Brand',76,display_name)
     if intro and intro_phrase:
-        # Keep the requested phrase legible on mobile: bold two-line treatment,
-        # strong outline, and contrasting gold second line.
-        add_style(0,min(3,duration or 3),'IntroWhite',175,'TRYNA CLUTCH LOBBIES')
-        add_style(0,min(3,duration or 3),'IntroGold',255,'TILL I GO PRO')
+        # Split custom phrases at the most balanced word boundary so users can
+        # change the branding config without editing Python source.
+        words=str(intro_phrase).strip().upper().split()
+        if words:
+            if len(words)==1: first,second=' '.join(words),''
+            else:
+                split=min(range(1,len(words)),key=lambda i:abs(len(' '.join(words[:i]))-len(' '.join(words[i:]))))
+                first,second=' '.join(words[:split]),' '.join(words[split:])
+            add_style(0,min(3,duration or 3),'IntroWhite',175,first)
+            if second: add_style(0,min(3,duration or 3),'IntroGold',255,second)
     if hook: add(0,4.5,635,hook)
     if phrase: add(0,4.5,655,phrase)
     if use_captions and confidence>=.55:

@@ -1,0 +1,75 @@
+name: Build downloadable Windows app
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version tag
+        required: true
+        default: v1.0.0
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build executable
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip pyinstaller
+          python -m PyInstaller --noconfirm --clean --onefile --console --name GameplayClipper --add-data "config;config" --add-data "assets;assets" clip.py
+
+      - name: Assemble portable folder
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $package = Join-Path $env:GITHUB_WORKSPACE 'package'
+          $ffmpegZip = Join-Path $env:RUNNER_TEMP 'ffmpeg-release-essentials.zip'
+          $ffmpegExtract = Join-Path $env:RUNNER_TEMP 'ffmpeg-release-essentials'
+          New-Item -ItemType Directory -Force -Path (Join-Path $package 'ffmpeg\bin') | Out-Null
+          Invoke-WebRequest 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile $ffmpegZip
+          Expand-Archive -LiteralPath $ffmpegZip -DestinationPath $ffmpegExtract -Force
+          $ffmpegExe = Get-ChildItem -LiteralPath $ffmpegExtract -Recurse -Filter 'ffmpeg.exe' | Select-Object -First 1
+          if (-not $ffmpegExe) { throw 'FFmpeg executable was not found in the downloaded archive.' }
+          $ffprobeExe = Join-Path $ffmpegExe.DirectoryName 'ffprobe.exe'
+          if (-not (Test-Path -LiteralPath $ffprobeExe)) { throw 'FFprobe executable was not found beside FFmpeg.' }
+          Copy-Item -LiteralPath $ffmpegExe.FullName,$ffprobeExe -Destination (Join-Path $package 'ffmpeg\bin')
+          Copy-Item -LiteralPath 'dist\GameplayClipper.exe','run_clipper.bat','select_videos.ps1','README.md','USER_MANUAL.md' -Destination $package
+          Copy-Item -LiteralPath 'config','assets' -Destination $package -Recurse
+          $notice = @'
+          The ffmpeg.exe and ffprobe.exe in this package are from Gyan's FFmpeg Essentials Windows build.
+          Gyan identifies these builds as GPLv3. The full GPLv3 license is copied to GPL-3.0.txt.
+          Build/download information: https://www.gyan.dev/ffmpeg/builds/
+          FFmpeg source: https://github.com/FFmpeg/FFmpeg
+          These FFmpeg executables are separate programs launched by Gameplay Clipper.
+          '@
+          Set-Content -LiteralPath (Join-Path $package 'FFmpeg-Third-Party-Notice.txt') -Value $notice -Encoding utf8
+          Invoke-WebRequest 'https://www.gnu.org/licenses/gpl-3.0.txt' -OutFile (Join-Path $package 'GPL-3.0.txt')
+          $versionUrl = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.ver'
+          Invoke-WebRequest $versionUrl -OutFile (Join-Path $package 'FFmpeg-Build-Version.txt')
+          Compress-Archive -Path (Join-Path $package '*') -DestinationPath (Join-Path $env:GITHUB_WORKSPACE 'gameplay-clipper-windows.zip') -CompressionLevel Optimal -Force
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = '${{ inputs.version }}'
+          if ($tag -notmatch '^v\d+\.\d+\.\d+$') { throw 'Version must look like v1.0.0.' }
+          $notes = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          @'
+          Download `gameplay-clipper-windows.zip`, extract the entire folder, and double-click `run_clipper.bat`.
+
+          The portable package includes the Windows app, FFmpeg/FFprobe, default branding, and a user manual. It does not require Python or a separate FFmpeg installation.
+          '@ | Set-Content -LiteralPath $notes -Encoding utf8
+          gh release create $tag (Join-Path $env:GITHUB_WORKSPACE 'gameplay-clipper-windows.zip') --repo $env:GITHUB_REPOSITORY --title "Gameplay Clipper $tag" --notes-file $notes --target $env:GITHUB_SHA

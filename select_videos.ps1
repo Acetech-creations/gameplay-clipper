@@ -10,5 +10,10 @@ if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) {
     exit 0
 }
 Write-Host ("Processing {0} selected video(s) with the offline default game preset..." -f $dialog.FileNames.Count)
-& python (Join-Path $PSScriptRoot 'clip.py') --game auto @($dialog.FileNames)
+ $app = Join-Path $PSScriptRoot 'GameplayClipper.exe'
+if (Test-Path -LiteralPath $app) {
+    & $app --game auto @($dialog.FileNames)
+} else {
+    & python (Join-Path $PSScriptRoot 'clip.py') --game auto @($dialog.FileNames)
+}
 exit $LASTEXITCODE

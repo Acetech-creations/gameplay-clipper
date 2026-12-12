@@ -7,15 +7,34 @@ from src.subtitles import build_ass
 from src.render import render
 from src.memory import recent,winner_summary,record
 logging.basicConfig(level=logging.INFO,format='%(levelname)s: %(message)s')
-ROOT=pathlib.Path(__file__).parent
-BRAND_NAME='#yb_ace亗'
-BRAND_INTRO='Tryna clutch lobbies till I go Pro'
-BRAND_IMAGE=ROOT/'assets'/'lower_panel_cards.png'
+FROZEN=bool(getattr(sys,'frozen',False))
+ROOT=pathlib.Path(sys.executable).resolve().parent if FROZEN else pathlib.Path(__file__).resolve().parent
+BUNDLE_ROOT=pathlib.Path(getattr(sys,'_MEIPASS',ROOT))
+def resource_path(relative):
+    external=ROOT/relative
+    return external if external.exists() else BUNDLE_ROOT/relative
+def cache_root():
+    if FROZEN:
+        base=pathlib.Path(os.environ.get('LOCALAPPDATA',str(pathlib.Path.home()/'AppData'/'Local')))
+        return base/'GameplayClipper'/'cache'
+    return ROOT/'cache'
+def load_branding():
+    defaults={'name':'#yb_ace亗','intro_phrase':'Tryna clutch lobbies till I go Pro','panel_image':'assets/lower_panel_cards.png'}
+    try: defaults.update(json.loads(resource_path('config/branding.json').read_text(encoding='utf-8')))
+    except Exception: pass
+    return defaults
+BRANDING=load_branding()
+BRAND_NAME=str(BRANDING.get('name','#yb_ace亗'))
+BRAND_INTRO=str(BRANDING.get('intro_phrase','Tryna clutch lobbies till I go Pro'))
+BRAND_IMAGE=resource_path(str(BRANDING.get('panel_image','assets/lower_panel_cards.png')))
 def output_root():
     return pathlib.Path(os.environ.get('CLIPS_DIR',str(pathlib.Path.home()/'Downloads'/'clips'))).expanduser()
 def metadata_root():
     return pathlib.Path(os.environ.get('CLIP_METADATA_DIR',str(pathlib.Path.home()/'Downloads'/'clips_metadata'))).expanduser()
 def env():
+    # Portable releases keep user settings beside the app, and bundle FFmpeg.
+    bundled_ffmpeg=ROOT/'ffmpeg'/'bin'
+    if bundled_ffmpeg.is_dir(): os.environ['PATH']=str(bundled_ffmpeg)+os.pathsep+os.environ.get('PATH','')
     p=ROOT/'.env'
     if p.exists():
         for line in p.read_text(encoding='utf8').splitlines():
@@ -28,7 +47,7 @@ def ollama_models(host):
     req=urllib.request.Request(url.rstrip('/')+'/api/tags',headers={'Accept':'application/json'})
     with urllib.request.urlopen(req,timeout=2) as r: return url,[x.get('name','') for x in json.loads(r.read().decode()).get('models',[])]
 def key(path):
-    st=path.stat(); h=hashlib.sha256(); h.update(b'branded-fast-paced-gunfight-compilation-v26:'); h.update(str(output_root()).lower().encode()); h.update(str(metadata_root()).lower().encode()); h.update(f'{st.st_size}:{st.st_mtime_ns}'.encode());
+    st=path.stat(); h=hashlib.sha256(); h.update(b'branded-fast-paced-gunfight-compilation-v27:'); h.update(str(output_root()).lower().encode()); h.update(str(metadata_root()).lower().encode()); h.update(f'{st.st_size}:{st.st_mtime_ns}'.encode());
     h.update(BRAND_NAME.encode('utf-8')); h.update(BRAND_INTRO.encode('utf-8'))
     if BRAND_IMAGE.exists(): h.update(BRAND_IMAGE.read_bytes())
     with path.open('rb') as f: h.update(f.read(1024*1024))
@@ -40,7 +59,7 @@ def finished(path):
     a=path.stat().st_size; time.sleep(5); return path.exists() and path.stat().st_size==a
 def process(path,args,game,layout):
     logging.info('Starting %s',path)
-    digest=key(path); cache=ROOT/'cache'/digest; cache.mkdir(parents=True,exist_ok=True)
+    digest=key(path); cache=cache_root()/digest; cache.mkdir(parents=True,exist_ok=True)
     marker=cache/'done.json'
     if marker.exists() and not args.rebuild_cache: logging.info('Cache hit: %s',path); return
     logging.info('Probing video streams')
@@ -61,7 +80,7 @@ def process(path,args,game,layout):
     for w in candidates:
         if info['duration']-w['end']<=30: w['end']=info['duration']
     if not candidates: candidates=[{'start':0,'end':min(info['duration'],args.max_sec),'motion':0,'audio':0,'score':0}]
-    cfg=json.loads((ROOT/'config/games.json').read_text())[game]; cf=json.loads((ROOT/'config/catchphrases.json').read_text())['catchphrases']
+    cfg=json.loads(resource_path('config/games.json').read_text())[game]; cf=json.loads(resource_path('config/catchphrases.json').read_text())['catchphrases']
     # Whisper is run on candidate windows only.
     speech=[]
     for w in candidates: speech+=transcribe(path,w['start'],w['end'],cfg,[x['text'] for x in cf],os.environ['WHISPER_DEVICE'],os.environ['WHISPER_MODEL'])
