@@ -47,7 +47,7 @@ def ollama_models(host):
     req=urllib.request.Request(url.rstrip('/')+'/api/tags',headers={'Accept':'application/json'})
     with urllib.request.urlopen(req,timeout=2) as r: return url,[x.get('name','') for x in json.loads(r.read().decode()).get('models',[])]
 def key(path):
-    st=path.stat(); h=hashlib.sha256(); h.update(b'branded-fast-paced-gunfight-compilation-v27:'); h.update(str(output_root()).lower().encode()); h.update(str(metadata_root()).lower().encode()); h.update(f'{st.st_size}:{st.st_mtime_ns}'.encode());
+    st=path.stat(); h=hashlib.sha256(); h.update(b'branded-fast-paced-gunfight-compilation-v28:'); h.update(str(output_root()).lower().encode()); h.update(str(metadata_root()).lower().encode()); h.update(f'{st.st_size}:{st.st_mtime_ns}'.encode());
     h.update(BRAND_NAME.encode('utf-8')); h.update(BRAND_INTRO.encode('utf-8'))
     if BRAND_IMAGE.exists(): h.update(BRAND_IMAGE.read_bytes())
     with path.open('rb') as f: h.update(f.read(1024*1024))
