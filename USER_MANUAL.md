@@ -13,12 +13,12 @@ The portable build includes the app runtime and FFmpeg. It does not require Pyth
 
 ## What it creates
 
-- One compilation MP4 per source video in `%USERPROFILE%\Downloads\clips`, with an 8-minute total limit by default. It keeps the strongest detected moments first; if detected fight clips exceed the limit, lower-ranked moments are left out.
-- Each selected segment is at most 90 seconds. A match-long merged gunfire detection is discarded and the app falls back to short, spaced activity windows.
+- One compilation MP4 per source video in `%USERPROFILE%\Downloads\clips`, targeting about one quarter of the source duration.
+- All detected fight intervals are retained and split into manageable segments. When their combined footage is too long, the app speeds it up (up to 4x) instead of dropping lower-ranked fights. The intro remains at normal speed for its first 3 seconds, and the final 5 seconds remain at normal speed.
 - JSON metadata and a thumbnail in `%USERPROFILE%\Downloads\clips_metadata`.
 - A vertical edit with the whole landscape CODM screen visible in a blurred frame, plus the lower-panel image.
 - The branding intro at the beginning of the compilation and the creator tag on segments.
-- Gunfire and its nearby context at normal speed; longer quiet stretches are sped up to 1.5x. The first three seconds and final five seconds stay at normal speed.
+- Gunfire and quiet gaps are sped up as needed to approach the quarter-length target. Faster playback can make action harder to follow; use the source video if you need the original pacing.
 
 Detection uses motion, audio transients, and HUD changes. It can miss muted or very quiet fights, and may treat other sharp sounds as action.
 
