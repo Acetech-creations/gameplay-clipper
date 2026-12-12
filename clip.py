@@ -113,6 +113,13 @@ def process(path,args,game,layout):
     for i,w in enumerate(candidates):
         if i in known or w['end']-w['start']<args.min_sec or (w['end']-w['start']>args.max_sec and not w.get('fight')): continue
         selected.append({'candidate_index':i,'start':w['start'],'end':w['end'],'hook':'','catchphrase_id':None,'score':round(w['score']*100),'teaser_start':0})
+    # Keep the compilation punchy: rank moments and spend a fixed total time budget.
+    ranked=sorted(selected,key=lambda x:float(x.get('score',0)),reverse=True)
+    selected=[]; remaining=args.max_total_sec
+    for item in ranked:
+        length=float(item['end'])-float(item['start'])
+        if args.min_sec<=length<=args.max_sec and length<=remaining:
+            selected.append(item); remaining-=length
     selected.sort(key=lambda x:x['start'])
     hooks={'codm':'','gta6':'','default':''}
     for item in selected: item['hook']=hooks[game]
@@ -146,7 +153,7 @@ def process(path,args,game,layout):
     marker.write_text(json.dumps({'source':str(path),'compilation':str(out),'segments':len(selected)}))
     logging.info('Finished. Compilation: %s | Metadata: %s',out,meta_dir)
 def main():
-    env(); p=argparse.ArgumentParser(); p.add_argument('inputs',nargs='*'); p.add_argument('--game',choices=['auto','codm','gta6','default'],default='auto'); p.add_argument('--streamer',action='store_true'); p.add_argument('--cam-file'); p.add_argument('--top',type=int,default=0,help='optional cap on fight segments; default includes every detected fight'); p.add_argument('--min-sec',type=float,default=18); p.add_argument('--max-sec',type=float,default=90,help='maximum length of one fight segment; total compilation has no time limit'); p.add_argument('--rebuild-cache',action='store_true'); p.add_argument('--retrim'); p.add_argument('--watch',action='store_true'); args=p.parse_args()
+    env(); p=argparse.ArgumentParser(); p.add_argument('inputs',nargs='*'); p.add_argument('--game',choices=['auto','codm','gta6','default'],default='auto'); p.add_argument('--streamer',action='store_true'); p.add_argument('--cam-file'); p.add_argument('--top',type=int,default=0,help='optional cap on fight segments; default includes every detected fight'); p.add_argument('--min-sec',type=float,default=18); p.add_argument('--max-sec',type=float,default=90,help='maximum length of one fight segment'); p.add_argument('--max-total-sec',type=float,default=480,help='maximum total compilation length in seconds (default 8 minutes)'); p.add_argument('--rebuild-cache',action='store_true'); p.add_argument('--retrim'); p.add_argument('--watch',action='store_true'); args=p.parse_args()
     if args.retrim:
         source_json=pathlib.Path(args.retrim); meta=json.loads(source_json.read_text(encoding='utf8')); src=pathlib.Path(meta['source']); info=probe(src)
         batch=datetime.datetime.now().strftime('%Y%m%d_%H%M%S')+'_retrim'; clips_dir=output_root(); clips_dir.mkdir(parents=True,exist_ok=True); meta_dir=metadata_root()/batch; meta_dir.mkdir(parents=True,exist_ok=True)
