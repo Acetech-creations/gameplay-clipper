@@ -47,7 +47,7 @@ jobs:
           Copy-Item -LiteralPath 'dist\GameplayClipper.exe','run_clipper.bat','select_videos.ps1','README.md','USER_MANUAL.md' -Destination $package
           Copy-Item -LiteralPath 'config','assets' -Destination $package -Recurse
           $notice = @'
-          The ffmpeg.exe and ffprobe.exe in this package are from Gyan's FFmpeg Essentials Windows build.
+          The ffmpeg.exe and ffprobe.exe in this package are from Gyan's FFmpeg Essentials Windows build (FFmpeg 9.1).
           Gyan identifies these builds as GPLv3. The full GPLv3 license is copied to GPL-3.0.txt.
           Build/download information: https://www.gyan.dev/ffmpeg/builds/
           FFmpeg source: https://github.com/FFmpeg/FFmpeg
@@ -68,6 +68,6 @@ jobs:
           @'
           Download `gameplay-clipper-windows.zip`, extract the entire folder, and double-click `run_clipper.bat`.
 
-          The portable package includes the Windows app, FFmpeg/FFprobe, default branding, and a user manual. It does not require Python or a separate FFmpeg installation.
+          The portable package includes the Windows app, FFmpeg/FFprobe, default branding, and a user manual. It does not require Python or a separate FFmpeg installation. The clipper keeps detected fight intervals and speeds the retained footage toward about one quarter of the source length.
           '@ | Set-Content -LiteralPath $notes -Encoding utf8
           gh release create $tag (Join-Path $env:GITHUB_WORKSPACE 'gameplay-clipper-windows.zip') --repo $env:GITHUB_REPOSITORY --title "Gameplay Clipper $tag" --notes-file $notes --target $env:GITHUB_SHA
