@@ -27,39 +27,37 @@ def detect_audio_candidates(path,duration):
     if duration-cur>2: active.append((cur,duration))
     return merge_candidates(active,duration)
 
-def cluster_fight_events(events,duration,pre_roll=10,post_roll=15,merge_gap=5):
-    """Build intervals from killfeed events and compact firing bursts."""
+def cluster_fight_events(events,duration,pre_roll=7,post_roll=8,merge_gap=1):
+    """Group nearby killfeed/audio cues into separate engagement intervals.
+
+    Cluster the combined event stream so gunfire bursts and killfeed flashes
+    reinforce one another. A substantial quiet gap separates fights; short
+    pauses within an engagement remain part of the same interval.
+    """
+    ordered=sorted((float(t),kind,value) for t,kind,value in events)
+    groups=[]; current=[]
+    for event in ordered:
+        if current and event[0]-current[-1][0]>18:
+            groups.append(current); current=[]
+        current.append(event)
+    if current: groups.append(current)
     spans=[]
-    shots=sorted(t for t,kind,_ in events if kind=='shot')
-    kills=sorted(t for t,kind,_ in events if kind=='hud')
-    # A killfeed flash anchors a real engagement. Group eliminations during a
-    # multi-enemy fight, retaining approach and the post-fight result screen.
-    groups=[]; current=[]
-    for t in kills:
-        # A long gap between killfeed flashes is likely a new engagement;
-        # the old 25-second gap chained kills across entire matches.
-        if current and t-current[-1]>10: groups.append(current); current=[]
-        current.append(t)
-    if current: groups.append(current)
     for group in groups:
-        spans.append([max(0,group[0]-pre_roll),min(duration,group[-1]+post_roll)])
-    # Gunfire can identify a fight even without a kill. Require a tight burst
-    # so vehicle engines and scattered impacts do not become whole-match clips.
-    groups=[]; current=[]
-    for t in shots:
-        if current and t-current[-1]>1.5: groups.append(current); current=[]
-        current.append(t)
-    if current: groups.append(current)
-    for group in groups:
-        if len(group)<8: continue
-        # Audio bursts need only a short tail; killfeed anchored spans above
-        # keep the longer payoff/result-screen tail.
-        a=max(0,group[0]-pre_roll); b=min(duration,group[-1]+8)
-        if not any(a<=k+20 and b>=k-15 for k in kills): spans.append([a,b])
+        shots=sum(1 for _,kind,_ in group if kind=='shot')
+        has_kill=any(kind=='hud' for _,kind,_ in group)
+        if shots<8 and not has_kill: continue
+        first,last=group[0][0],group[-1][0]
+        a=max(0,first-pre_roll); b=min(duration,last+post_roll)
+        if b-a<18:
+            b=min(duration,a+18)
+            a=max(0,b-18)
+        spans.append([a,b])
     spans.sort(); merged=[]
     for a,b in spans:
-        if merged and a<=merged[-1][1]+merge_gap: merged[-1][1]=max(merged[-1][1],b)
-        else: merged.append([a,b])
+        if merged and a<=merged[-1][1]+merge_gap:
+            merged[-1][1]=max(merged[-1][1],b)
+        else:
+            merged.append([a,b])
     return merged
 
 def detect_peak_candidates(path,duration,min_sec=18,max_sec=52,limit=16,progress=None):
