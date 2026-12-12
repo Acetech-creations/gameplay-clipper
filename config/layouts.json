@@ -1,0 +1,1 @@
+{"streamer":{"width":1080,"height":1920,"facecam_height":730,"gameplay_height":1190,"crop_ratio":0.907,"eyes_min_y":150,"cam_box":[0,0,1,0.38]},"nocam":{"width":1080,"height":1920,"mode":"blurred_fill"},"safe_zones":{"text_x_max":920,"text_y_max":1520,"hook_y":635,"catchphrase_y":655,"speech_y_min":735,"speech_y_max":825}}

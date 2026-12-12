@@ -1,0 +1,5 @@
+{
+  "codm": {"allow_dynamic_pan": false, "crop_x_bias": 0.0, "crop_y_bias": 0.0, "hud": {"killfeed": [0.66,0.03,0.99,0.36], "status": [0.0,0.0,0.24,0.2]}, "prompt_terms": ["CODM", "multi-kill", "nimekuja", "sasa", "Sheng", "Swahili"], "weights": {"killfeed": 2.0,"reload_cancel":1.5,"low_hp_escape":1.7}},
+  "gta6": {"allow_dynamic_pan": true, "hud": {"killfeed": [0.65,0.0,1.0,0.3], "status": [0.0,0.0,0.25,0.2]}, "prompt_terms": ["wanted stars", "ragdoll", "police chase", "NPC", "chaos", "Swahili", "Sheng"], "weights": {"ragdoll":2.0,"chase_reversal":2.0,"npc_chaos":1.8,"comedic_timing":1.8,"routine_shooting":0.3}},
+  "default": {"allow_dynamic_pan": false, "hud": null, "prompt_terms": ["English", "Swahili", "Sheng"], "weights": {"audio_burst":1.0,"speech_excitement":1.0,"camera_whip":1.0}}
+}
