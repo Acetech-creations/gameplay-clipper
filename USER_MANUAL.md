@@ -13,7 +13,8 @@ The portable build includes the app runtime and FFmpeg. It does not require Pyth
 
 ## What it creates
 
-- One compilation MP4 per source video in `%USERPROFILE%\Downloads\clips`.
+- One compilation MP4 per source video in `%USERPROFILE%\Downloads\clips`., with an 8-minute total limit by default. It keeps the strongest detected moments first; if detected fight clips exceed the limit, lower-ranked moments are left out.
+- Each selected segment is at most 90 seconds. A match-long merged gunfire detection is discarded and the app falls back to short, spaced activity windows.
 - JSON metadata and a thumbnail in `%USERPROFILE%\Downloads\clips_metadata`.
 - A vertical edit with the whole landscape CODM screen visible in a blurred frame, plus the lower-panel image.
 - The branding intro at the beginning of the compilation and the creator tag on segments.
